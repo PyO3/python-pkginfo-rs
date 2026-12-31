@@ -46,6 +46,36 @@ fn test_parse_sdist_zip() {
     assert_eq!(dist.python_version(), "source");
 }
 
+#[test]
+fn test_zip_metadata_selection() {
+    use std::io::Write;
+    use zip::{write::SimpleFileOptions, ZipWriter};
+
+    let path = std::env::temp_dir().join(format!("pkginfo-{}.zip", std::process::id()));
+    let root = ("demo/PKG-INFO", "root");
+    let egg = ("demo/demo.egg-info/PKG-INFO", "egg");
+    let other = ("demo/other.egg-info/PKG-INFO", "other");
+    for entries in [[egg, root], [root, egg], [egg, other]] {
+        let file = std::fs::File::create_new(&path).unwrap();
+        let mut zip = ZipWriter::new(file);
+        for (file, name) in entries {
+            zip.start_file(file, SimpleFileOptions::default()).unwrap();
+            writeln!(zip, "Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n").unwrap();
+        }
+        zip.finish().unwrap();
+        let dist = Distribution::new(&path);
+        std::fs::remove_file(&path).unwrap();
+        if entries.contains(&root) {
+            assert_eq!(dist.unwrap().metadata().name, "root");
+        } else {
+            assert!(matches!(
+                dist,
+                Err(python_pkginfo::Error::MultipleMetadataFiles(_))
+            ));
+        }
+    }
+}
+
 #[cfg(feature = "deprecated-formats")]
 #[test]
 fn test_parse_sdist_tar() {

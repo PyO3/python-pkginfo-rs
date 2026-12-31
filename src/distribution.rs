@@ -220,8 +220,14 @@ impl Distribution {
                 if file1.ends_with(".egg-info/PKG-INFO")
                     || file2.ends_with(".egg-info/PKG-INFO") =>
             {
+                let Some(metadata_file) = metadata_files
+                    .iter()
+                    .find(|name| !name.ends_with(".egg-info/PKG-INFO"))
+                else {
+                    return Err(Error::MultipleMetadataFiles(metadata_files));
+                };
                 let mut buf = Vec::new();
-                archive.by_name(file1)?.read_to_end(&mut buf)?;
+                archive.by_name(metadata_file)?.read_to_end(&mut buf)?;
                 Metadata::parse(&buf)
             }
             _ => {
